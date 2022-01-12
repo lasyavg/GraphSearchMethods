@@ -139,6 +139,11 @@ class TestSearchExperimental(unittest.TestCase):
         """
 
         coordinates = [(0, 0), (5, 1), (19, 10)]
+        # coordinates = [(0, 0), (0, 0), (0, 0)]
+
+        coordinates = [(5, 1),(0, 0),(19, 10)]
+
+        # coordinates = [(19, 10), (18, 10), (17, 10)]
         path = tridirectional_search(self.grid, coordinates)
         # path = tridirectional_upgraded(self.grid, coordinates, heuristic=custom_heuristic)
         # path = three_bidirectional_search(self.grid, coordinates, heuristic=custom_heuristic)

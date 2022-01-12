@@ -10,7 +10,7 @@ from explorable_graph import ExplorableGraph
 from submission import a_star, bidirectional_a_star, \
     bidirectional_ucs, breadth_first_search, euclidean_dist_heuristic, \
     null_heuristic, haversine_dist_heuristic, tridirectional_search, tridirectional_upgraded, \
-    uniform_cost_search, custom_heuristic
+    uniform_cost_search, custom_heuristic, compute_landmarks, custom_search, load_data
 
 
 def is_valid(graph, path, start, goal):
@@ -159,10 +159,13 @@ class SearchUnitTests(unittest.TestCase):
 
         keys = self.romania.nodes.keys()
         triplets = itertools.permutations(keys, 3)
+
+
         for goals in triplets:
             self.romania.reset_search()
             path = method(self.romania, goals, **kwargs)
             path_len = self.sum_weight(self.romania, path)
+            print(goals,":", path, ":",path_len,":", sum(list(self.romania.explored_nodes.values())))
             s1len, _ = self.reference_path(self.romania, goals[0], goals[1])
             s2len, _ = self.reference_path(self.romania, goals[2], goals[1])
             s3len, _ = self.reference_path(self.romania, goals[0], goals[2])
@@ -172,6 +175,53 @@ class SearchUnitTests(unittest.TestCase):
                 print (goals)
 
             self.assertEqual(min_len, path_len)
+
+    def run_romania_tri_u(self, method, **kwargs):
+        """
+        Run the tridirectional test search against the Romania data.
+
+        Args:
+            method (func): Test search function.
+            kwargs: Keyword arguments.
+
+        Asserts:
+            True if the path from the test search is equivalent to the
+            reference search.
+        """
+
+        keys = self.romania.nodes.keys()
+        triplets = itertools.permutations(keys, 3)
+        goals = ['t','g','h']
+        # for goals in triplets:
+        self.romania.reset_search()
+        path = method(self.romania, goals, **kwargs)
+        path_len = self.sum_weight(self.romania, path)
+        print(path, ":", path_len, ":", sum(list(self.romania.explored_nodes.values())))
+        s1len, _ = self.reference_path(self.romania, goals[0], goals[1])
+        s2len, _ = self.reference_path(self.romania, goals[2], goals[1])
+        s3len, _ = self.reference_path(self.romania, goals[0], goals[2])
+        min_len = min(s1len + s2len, s1len + s3len, s3len + s2len)
+
+        if path_len != min_len:
+            print(goals)
+
+        self.assertEqual(min_len, path_len)
+
+        # for goals in triplets:
+        #     self.romania.reset_search()
+        #     path = method(self.romania, goals, **kwargs)
+        #     path_len = self.sum_weight(self.romania, path)
+        #     print(path, ":", path_len, ":", sum(list(self.romania.explored_nodes.values())))
+        #     s1len, _ = self.reference_path(self.romania, goals[0], goals[1])
+        #     s2len, _ = self.reference_path(self.romania, goals[2], goals[1])
+        #     s3len, _ = self.reference_path(self.romania, goals[0], goals[2])
+        #     min_len = min(s1len + s2len, s1len + s3len, s3len + s2len)
+        #
+        #     if path_len != min_len:
+        #         print(goals)
+        #
+        #     self.assertEqual(min_len, path_len)
+
 
     def run_atlanta_data(self, method, test_count=10, **kwargs):
         """
@@ -190,11 +240,13 @@ class SearchUnitTests(unittest.TestCase):
             reference search.
         """
 
+        landmarks_values = load_data(self.atlanta)
+        self.atlanta.reset_search()
         keys = list(networkx.connected_components(self.atlanta).__next__())
         random.shuffle(keys)
         for src, dst in list(zip(keys, keys[1:]))[::2]:
             self.atlanta.reset_search()
-            path = method(self.atlanta, src, dst, **kwargs)
+            path = method(self.atlanta, src, dst, landmarks_values)
             path_len = self.sum_weight(self.atlanta, path)
             ref_len, ref_path = self.reference_path(self.atlanta, src, dst)
             if abs(path_len - ref_len) > self.margin_of_error:
@@ -373,6 +425,17 @@ class SearchUnitTests(unittest.TestCase):
 
         self.run_atlanta_data(bidirectional_ucs, test_count=10)
 
+
+    def test_bi_tri_ucs_atlanta(self):
+        """
+        Test Bi-uniform cost search with Atlanta data.
+
+        To loop test forever, set test_count to -1
+        """
+
+        self.run_atlanta_data(custom_search, test_count=10)
+
+
     def test_bi_a_star_null_romania(self):
         """Test Bi-A* search with Romania data and the Null heuristic."""
 
@@ -392,8 +455,8 @@ class SearchUnitTests(unittest.TestCase):
     def test_bi_a_star_euclidean_romania(self):
         """Test Bi-A* search with Romania data and the Euclidean heuristic."""
 
-        self.run_romania_data(self.reference_path, bidirectional_a_star,
-                              heuristic=euclidean_dist_heuristic)
+        self.run_romania_data(self.reference_path, custom_search
+                            )
 
     def test_bi_a_star_euclidean_atlanta(self):
         """
@@ -456,6 +519,14 @@ class SearchUnitTests(unittest.TestCase):
         self.run_romania_tri(tridirectional_upgraded,
                              heuristic=euclidean_dist_heuristic)
 
+    def test_tri_upgraded_euclidean_romania_landmarks(self):
+        """
+        Test upgraded tri search with Romania data and the Euclidean heuristic.
+        """
+
+        self.run_romania_tri(tridirectional_upgraded,
+                             heuristic=euclidean_dist_heuristic, landmarks=compute_landmarks(self.romania))
+
     def test_tri_upgraded_euclidean_atlanta(self):
         """
         Test upgraded tri search with Atlanta data and the Euclidean heuristic.
@@ -465,6 +536,19 @@ class SearchUnitTests(unittest.TestCase):
 
         self.run_atlanta_tri(tridirectional_upgraded, test_count=10,
                              heuristic=euclidean_dist_heuristic)
+
+
+    def test_tri_upgraded_euclidean_atlanta(self):
+        """
+        Test upgraded tri search with Atlanta data and the Euclidean heuristic.
+
+        To loop test forever, set test_count to -1
+        """
+
+
+        self.run_atlanta_tri(tridirectional_upgraded, test_count=10,
+                             heuristic=euclidean_dist_heuristic)
+
 
     def test_tri_upgraded_haversine_atlanta(self):
         """

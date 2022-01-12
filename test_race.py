@@ -43,6 +43,7 @@ class TestRace(unittest.TestCase):
         start = 'a'
         goal = 'u'
         path = custom_search(self.romania, start, goal, data=data)
+        # print(path)
 
         
 
